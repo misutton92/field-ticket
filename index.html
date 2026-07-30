@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no">
+<title>PLS Daily Job Log</title>
+
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PLS Log">
+<meta name="theme-color" content="#23262B">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+
+<style>
+  :root{
+    --paper:#E7E5DD; --paper-dark:#DAD7CC; --ink:#23262B; --ink-soft:#5B5F66;
+    --orange:#FF6A13; --orange-dark:#C7500A; --yellow:#F2B705;
+    --green:#3A7D44; --red:#C1401F; --line:#B9B6AC; --card:#F3F1EA;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  body{
+    margin:0; background:var(--paper-dark);
+    font-family:'Courier New', ui-monospace, Menlo, monospace;
+    color:var(--ink);
+    padding:0 0 90px;
+    font-size:16px; /* never below 16 — stops iOS zoom-on-focus */
+  }
+  .ticket{max-width:720px; margin:0 auto; background:var(--paper);
+    border:1px solid var(--line);}
+  .head{background:var(--ink); color:var(--paper); padding:16px 18px 12px;
+    position:relative; overflow:hidden; padding-top:max(16px, env(safe-area-inset-top));}
+  .head::after{content:""; position:absolute; left:0; right:0; bottom:0; height:6px;
+    background:repeating-linear-gradient(45deg,var(--orange) 0 10px,var(--ink) 10px 20px);}
+  .head h1{font-family:Impact,'Arial Narrow',sans-serif; font-weight:400;
+    letter-spacing:1px; font-size:24px; margin:0 0 2px; text-transform:uppercase;}
+  .head .sub{font-size:10px; color:#B9B6AC; text-transform:uppercase; letter-spacing:2px;}
+
+  .queue{display:none; padding:12px 16px; font-family:Arial,sans-serif;
+    font-size:14px; font-weight:700; align-items:center; gap:10px;}
+  .queue.show{display:flex;}
+  .queue.pending{background:var(--yellow); color:#4a3800;}
+  .queue.allsent{background:var(--green); color:#fff;}
+  .queue.update{background:var(--ink); color:var(--paper);}
+  .queue.update button{background:var(--orange); color:#1A1300;}
+  .queue button{margin-left:auto; background:rgba(0,0,0,.25); color:inherit;
+    border:none; padding:8px 12px; border-radius:3px; font-weight:700;
+    font-size:13px; cursor:pointer;}
+
+  .body{padding:16px 18px 20px;}
+  .row{display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;}
+  .field{flex:1; min-width:140px;}
+  label{display:block; font-size:11px; text-transform:uppercase; letter-spacing:1.5px;
+    color:var(--ink-soft); margin-bottom:5px; font-family:Arial,sans-serif; font-weight:700;}
+  input[type=text], input[type=date], textarea, select{
+    width:100%; border:1px solid var(--line); background:var(--card);
+    padding:13px 11px; font-family:inherit; font-size:16px; color:var(--ink);
+    border-radius:3px; -webkit-appearance:none; appearance:none;}
+  select{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8'><path d='M1 1l5 5 5-5' stroke='%235B5F66' stroke-width='2' fill='none'/></svg>");
+    background-repeat:no-repeat; background-position:right 12px center; padding-right:34px;}
+  textarea{resize:vertical; min-height:120px; line-height:1.5;}
+
+  .dictate-hint{font-family:Arial,sans-serif; font-size:12px; color:var(--ink-soft);
+    margin-top:6px;}
+
+  .weather-strip{display:flex; align-items:center; gap:12px; background:var(--ink);
+    color:var(--paper); padding:12px 14px; border-radius:3px; margin-bottom:16px;
+    flex-wrap:wrap;}
+  .weather-strip .temp{font-family:Impact,sans-serif; font-size:32px;
+    color:var(--orange); line-height:1;}
+  .weather-strip .wdesc{font-size:12px; text-transform:uppercase; letter-spacing:1px;
+    color:#B9B6AC;}
+  .weather-strip .loc{font-size:11px; color:#8d9096; margin-top:2px;}
+
+  .btn{background:var(--orange); color:#1A1300; border:none; padding:14px 18px;
+    font-family:Arial,sans-serif; font-weight:700; font-size:14px;
+    text-transform:uppercase; letter-spacing:1px; cursor:pointer; border-radius:3px;}
+  .btn:active{background:var(--orange-dark); color:#fff;}
+  .btn.ghost{background:transparent; color:var(--ink); box-shadow:inset 0 0 0 1px var(--line);}
+  .btn.small{padding:11px 14px; font-size:13px;}
+  .btn.wide{width:100%; padding:18px; font-size:17px;}
+  .btn[disabled]{opacity:.5;}
+
+  .section-title{font-family:Impact,'Arial Narrow',sans-serif; font-size:17px;
+    text-transform:uppercase; letter-spacing:1px; margin:24px 0 8px;
+    display:flex; align-items:center; gap:8px;}
+  .section-title::before{content:""; width:10px; height:10px; background:var(--orange);}
+
+  .task-row,.prob-row{display:flex; gap:10px; align-items:flex-start;
+    background:var(--card); border:1px solid var(--line); padding:11px;
+    margin-bottom:7px; border-radius:3px;}
+  .task-row input[type=checkbox]{margin-top:2px; width:24px; height:24px;
+    accent-color:var(--orange); flex:none;}
+  .task-row.done span.tlabel{text-decoration:line-through; color:var(--ink-soft);}
+  .task-row span.tlabel{flex:1; font-size:15px; padding-top:3px;}
+  .prob-row{flex-direction:column;}
+  .prob-row .tag{display:inline-block; font-size:10px; font-weight:700;
+    text-transform:uppercase; letter-spacing:1px; padding:3px 7px; border-radius:2px;
+    margin-bottom:4px; width:fit-content; font-family:Arial,sans-serif;}
+  .tag.open{background:var(--red); color:#fff;}
+  .tag.resolved{background:var(--green); color:#fff;}
+  .prob-row .ptext{font-size:15px; margin-bottom:4px;}
+  .prob-row .sol{font-size:14px; color:var(--ink-soft);
+    border-left:3px solid var(--green); padding-left:9px;}
+  .del{background:none; border:none; color:var(--ink-soft); cursor:pointer;
+    font-size:20px; padding:0 6px; flex:none;}
+
+  .add-row{display:flex; gap:8px; margin-top:8px;}
+  .add-row input,.add-row textarea{flex:1;}
+
+  footer.actions{margin-top:26px; padding-top:16px; border-top:1px dashed var(--line);}
+  .status-msg{font-size:14px; margin-top:12px; font-family:Arial,sans-serif;
+    min-height:20px; font-weight:700;}
+  .status-msg.ok{color:var(--green);}
+  .status-msg.warn{color:#8a6d00;}
+  .status-msg.err{color:var(--red);}
+  .empty{font-size:14px; color:var(--ink-soft); font-family:Arial,sans-serif;}
+
+  .history{max-width:720px; margin:14px auto 0; background:var(--paper);
+    border:1px solid var(--line); padding:14px 18px;}
+  .history h2{font-family:Impact,sans-serif; font-size:15px; text-transform:uppercase;
+    letter-spacing:1px; margin:0 0 10px;}
+  .hist-item{display:flex; justify-content:space-between; align-items:center; gap:10px;
+    font-size:13px; padding:9px 0; border-bottom:1px solid var(--line);}
+  .hist-item:last-child{border-bottom:none;}
+  .pill{font-family:Arial,sans-serif; font-size:10px; font-weight:700; padding:3px 7px;
+    border-radius:2px; text-transform:uppercase; letter-spacing:.5px; flex:none;}
+  .pill.sent{background:var(--green); color:#fff;}
+  .pill.wait{background:var(--yellow); color:#4a3800;}
+</style>
+</head>
+<body>
+
+<div class="ticket">
+  <div class="head">
+    <h1>PLS Daily Job Log</h1>
+    <div class="sub">Plumb Level Services — Field Ticket</div>
+  </div>
+
+  <div class="queue" id="updateBar">
+    <span>New version available</span>
+    <button id="updateBtn" type="button">Update</button>
+  </div>
+
+  <div class="queue" id="queueBar">
+    <span id="queueText"></span>
+    <button id="retryBtn" type="button">Send now</button>
+  </div>
+
+  <div class="body">
+
+    <div class="row">
+      <div class="field">
+        <label for="logDate">Date</label>
+        <input type="date" id="logDate">
+      </div>
+      <div class="field">
+        <label for="foreman">Foreman</label>
+        <select id="foreman">
+          <option value="">Select...</option>
+          <option value="Mike">Mike</option>
+          <option value="Kyler">Kyler</option>
+          <option value="John">John</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label for="jobSelect">Job</label>
+        <select id="jobSelect"><option value="">Loading jobs...</option></select>
+      </div>
+    </div>
+
+    <div class="weather-strip">
+      <div class="temp" id="wTemp">--&deg;</div>
+      <div>
+        <div class="wdesc" id="wDesc">Getting weather...</div>
+        <div class="loc" id="wLoc">Locating...</div>
+      </div>
+      <button class="btn small" id="pullWeatherBtn" type="button"
+              style="margin-left:auto;">Refresh</button>
+    </div>
+
+    <div class="section-title">Crew Notes</div>
+    <textarea id="crewNotes"
+      placeholder="Who was on site, hours, equipment, deliveries, subs..."></textarea>
+    <div class="dictate-hint">
+      Tip: tap the &#127908; mic key on your keyboard and just talk.
+    </div>
+
+    <div class="section-title">Tasks</div>
+    <div id="taskList"></div>
+    <div class="add-row">
+      <input type="text" id="newTask" placeholder="Add a task...">
+      <button class="btn small" id="addTaskBtn" type="button">Add</button>
+    </div>
+
+    <div class="section-title">Problems &amp; Solutions</div>
+    <div id="probList"></div>
+    <div class="add-row" style="flex-direction:column;">
+      <textarea id="newProblem" style="min-height:70px;"
+        placeholder="What went wrong?"></textarea>
+      <textarea id="newSolution" style="min-height:70px;"
+        placeholder="Fix or plan (leave blank if still open)"></textarea>
+      <button class="btn small" id="addProbBtn" type="button"
+        style="align-self:flex-start;">Add Entry</button>
+    </div>
+
+    <footer class="actions">
+      <button class="btn wide" id="saveBtn" type="button">Save &amp; Send Log</button>
+      <div class="status-msg" id="statusMsg"></div>
+      <button class="btn ghost small" id="newLogBtn" type="button"
+        style="margin-top:12px;">Clear form</button>
+    </footer>
+  </div>
+</div>
+
+<div class="history">
+  <h2>Your Last 7 Days</h2>
+  <div id="historyList"><div class="empty">Nothing filed yet.</div></div>
+</div>
+
+<script>
+/* ==================================================================
+   CONFIG — set these two, then never touch again.
+   ENDPOINT: the /exec URL from your Apps Script deployment
+   SECRET:   must match SHARED_SECRET in Code.gs
+   ================================================================== */
+const ENDPOINT = 'https://script.google.com/macros/s/AKfycbyqlMoXnbAiYBQ0F9wUEgj4YvduPpMB9LDsCTP0JXSx7rP5CgPh2Wq28BMsFd2MnApV/exec';
+const SECRET   = 'pls-fieldlog-HPJgFJedMVlGOJC8';
+
+/* ---------- fallback job list, used only if we've never reached
+     the server and have nothing cached ---------- */
+const FALLBACK_JOBS = [
+  '00 - General Notes',
+  '25-105-13 - Warsaw-Riverview Water Tower',
+  '25005 - Wooster-Sterling Wastewater',
+  '25014-Papa John’s',
+  '25017 - Coshocton Warsaw Booster',
+  '25019 - Caldwell Raw Water Dosing Station',
+  '25026 - Jackson County Water Phase 8B',
+  '25032 - Pomeroy SR 833 Sewer Extensions Ph III',
+  '26003 - Valley Falls Water System Improvements',
+  '26005 - Pomeroy SR 833 Wet Well Platforms',
+  '26006 - Highland Ridge Waterline Extensions',
+  '26010 - McGill Park Phase 2',
+  '26013 - Meigs HS Wet Well Electric Service',
+  '26015 - Chaseville Tank',
+  '26020 - Union Williams Waverly',
+  '26021 - Woodsfield Backwash System Improvements'
+];
+
+const LS = {
+  QUEUE:   'pls.queue.v1',   // logs not yet accepted by the server
+  SENT:    'pls.sent.v1',    // receipts, for the 7-day history
+  JOBS:    'pls.jobs.v1',
+  FOREMAN: 'pls.foreman.v1'
+};
+
+let tasks = [], problems = [], coords = null, sending = false;
+
+/* ---------- tiny storage helpers (localStorage, a REAL browser API) ---------- */
+function load(key, dflt){
+  try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : dflt; }
+  catch(e){ return dflt; }
+}
+function save(key, val){
+  try { localStorage.setItem(key, JSON.stringify(val)); return true; }
+  catch(e){ return false; }
+}
+
+function todayStr(){
+  const d = new Date();
+  return d.getFullYear() + '-' +
+    String(d.getMonth()+1).padStart(2,'0') + '-' +
+    String(d.getDate()).padStart(2,'0');
+}
+function escapeHtml(s){ const d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
+function setStatus(msg, cls){
+  const el = document.getElementById('statusMsg');
+  el.textContent = msg;
+  el.className = 'status-msg' + (cls ? ' ' + cls : '');
+}
+
+document.getElementById('logDate').value = todayStr();
+
+/* ---------- foreman is remembered so John picks once, ever ---------- */
+const savedForeman = load(LS.FOREMAN, '');
+if (savedForeman) document.getElementById('foreman').value = savedForeman;
+document.getElementById('foreman').addEventListener('change', e => {
+  save(LS.FOREMAN, e.target.value);
+});
+
+/* ---------- jobs: cached, refreshed in the background ---------- */
+function paintJobs(list){
+  const sel = document.getElementById('jobSelect');
+  const keep = sel.value;
+  sel.innerHTML = '<option value="">Select a job...</option>';
+  list.forEach(name => {
+    const o = document.createElement('option');
+    o.value = name; o.textContent = name;
+    sel.appendChild(o);
+  });
+  if (keep) sel.value = keep;
+}
+paintJobs(load(LS.JOBS, FALLBACK_JOBS));
+
+function refreshJobs(){
+  if (!navigator.onLine || ENDPOINT.indexOf('PASTE_') === 0) return;
+  fetch(ENDPOINT + '?action=jobs', { method:'GET' })
+    .then(r => r.json())
+    .then(d => {
+      if (d && d.ok && Array.isArray(d.jobs) && d.jobs.length){
+        save(LS.JOBS, d.jobs);
+        paintJobs(d.jobs);
+      }
+    })
+    .catch(() => {});
+}
+refreshJobs();
+
+/* ---------- tasks ---------- */
+function renderTasks(){
+  const list = document.getElementById('taskList');
+  if (!tasks.length){ list.innerHTML = '<div class="empty">No tasks yet.</div>'; return; }
+  list.innerHTML = '';
+  tasks.forEach((t,i) => {
+    const row = document.createElement('div');
+    row.className = 'task-row' + (t.done ? ' done' : '');
+    row.innerHTML =
+      '<input type="checkbox" ' + (t.done?'checked':'') + ' data-i="'+i+'" class="taskChk">' +
+      '<span class="tlabel">' + escapeHtml(t.text) + '</span>' +
+      '<button class="del" data-i="'+i+'" type="button">&#10005;</button>';
+    list.appendChild(row);
+  });
+  list.querySelectorAll('.taskChk').forEach(cb => cb.addEventListener('change', e => {
+    tasks[+e.target.dataset.i].done = e.target.checked; renderTasks();
+  }));
+  list.querySelectorAll('.del').forEach(b => b.addEventListener('click', e => {
+    tasks.splice(+e.currentTarget.dataset.i,1); renderTasks();
+  }));
+}
+function addTask(){
+  const inp = document.getElementById('newTask');
+  if (!inp.value.trim()) return;
+  tasks.push({ text: inp.value.trim(), done:false });
+  inp.value = ''; renderTasks();
+}
+document.getElementById('addTaskBtn').addEventListener('click', addTask);
+document.getElementById('newTask').addEventListener('keydown', e => {
+  if (e.key === 'Enter'){ e.preventDefault(); addTask(); }
+});
+
+/* ---------- problems ---------- */
+function renderProblems(){
+  const list = document.getElementById('probList');
+  if (!problems.length){ list.innerHTML = '<div class="empty">No issues logged.</div>'; return; }
+  list.innerHTML = '';
+  problems.forEach((p,i) => {
+    const solved = p.solution && p.solution.trim() !== '';
+    const row = document.createElement('div');
+    row.className = 'prob-row';
+    row.innerHTML =
+      '<div style="display:flex;justify-content:space-between;width:100%;">' +
+        '<span class="tag ' + (solved?'resolved':'open') + '">' +
+        (solved?'Resolved':'Open') + '</span>' +
+        '<button class="del" data-i="'+i+'" type="button">&#10005;</button>' +
+      '</div>' +
+      '<div class="ptext">' + escapeHtml(p.problem) + '</div>' +
+      (solved ? '<div class="sol">' + escapeHtml(p.solution) + '</div>' : '');
+    list.appendChild(row);
+  });
+  list.querySelectorAll('.del').forEach(b => b.addEventListener('click', e => {
+    problems.splice(+e.currentTarget.dataset.i,1); renderProblems();
+  }));
+}
+document.getElementById('addProbBtn').addEventListener('click', () => {
+  const p = document.getElementById('newProblem');
+  const s = document.getElementById('newSolution');
+  if (!p.value.trim()) return;
+  problems.push({ problem:p.value.trim(), solution:s.value.trim() });
+  p.value = ''; s.value = ''; renderProblems();
+});
+
+/* ---------- weather / location ---------- */
+function weatherText(code){
+  const m = {0:'Clear',1:'Mainly clear',2:'Partly cloudy',3:'Overcast',45:'Fog',48:'Rime fog',
+    51:'Light drizzle',53:'Drizzle',55:'Heavy drizzle',61:'Light rain',63:'Rain',65:'Heavy rain',
+    71:'Light snow',73:'Snow',75:'Heavy snow',80:'Rain showers',81:'Rain showers',
+    82:'Violent showers',95:'Thunderstorm',96:'Thunderstorm w/ hail',99:'Severe thunderstorm'};
+  return m[code] || 'Unknown';
+}
+function pullWeather(){
+  if (!navigator.geolocation){
+    document.getElementById('wLoc').textContent = 'No location support';
+    return;
+  }
+  document.getElementById('wDesc').textContent = 'Getting location...';
+  navigator.geolocation.getCurrentPosition(pos => {
+    coords = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+    document.getElementById('wLoc').textContent =
+      coords.lat.toFixed(3) + ', ' + coords.lon.toFixed(3);
+    if (!navigator.onLine){
+      document.getElementById('wDesc').textContent = 'Offline — location saved';
+      return;
+    }
+    fetch('https://api.open-meteo.com/v1/forecast?latitude=' + coords.lat +
+          '&longitude=' + coords.lon +
+          '&current_weather=true&temperature_unit=fahrenheit&windspeed_unit=mph')
+      .then(r => r.json())
+      .then(d => {
+        const cw = d.current_weather;
+        document.getElementById('wTemp').textContent = Math.round(cw.temperature) + '°F';
+        document.getElementById('wDesc').textContent =
+          weatherText(cw.weathercode) + ' · Wind ' + Math.round(cw.windspeed) + ' mph';
+      })
+      .catch(() => { document.getElementById('wDesc').textContent = 'Weather unavailable'; });
+  }, err => {
+    document.getElementById('wLoc').textContent = 'Location off';
+    document.getElementById('wDesc').textContent = 'Tap Refresh to retry';
+  }, { enableHighAccuracy:true, timeout:10000, maximumAge:300000 });
+}
+document.getElementById('pullWeatherBtn').addEventListener('click', pullWeather);
+pullWeather();
+
+/* ==================================================================
+   THE IMPORTANT PART: save locally first, upload second.
+   Nothing is ever lost because the network was down.
+   ================================================================== */
+function saveLog(){
+  if (sending) return;
+
+  const date    = document.getElementById('logDate').value || todayStr();
+  const foreman = document.getElementById('foreman').value;
+  const job     = document.getElementById('jobSelect').value;
+
+  if (!foreman){ setStatus('Pick a foreman first.', 'err'); return; }
+  if (!job){ setStatus('Pick a job first.', 'err'); return; }
+
+  const entry = {
+    id: date + '|' + foreman + '|' + job + '|' + Date.now(),
+    secret: SECRET,
+    date: date, foreman: foreman, job: job,
+    weather: {
+      temp: document.getElementById('wTemp').textContent,
+      desc: document.getElementById('wDesc').textContent,
+      loc:  document.getElementById('wLoc').textContent,
+      coords: coords
+    },
+    crewNotes: document.getElementById('crewNotes').value,
+    tasks: tasks,
+    problems: problems,
+    savedAt: new Date().toISOString()
+  };
+
+  const q = load(LS.QUEUE, []);
+  q.push(entry);
+  if (!save(LS.QUEUE, q)){
+    setStatus('Could not save on this phone — storage full. Screenshot this log.', 'err');
+    return;
+  }
+
+  setStatus('Saved on your phone. Sending...', 'ok');
+  clearForm(true);
+  renderQueue();
+  flushQueue();
+}
+
+function flushQueue(){
+  const q = load(LS.QUEUE, []);
+  if (!q.length){ renderQueue(); return; }
+  if (!navigator.onLine){
+    setStatus(q.length + ' log' + (q.length>1?'s':'') +
+      ' saved — will send when you get signal.', 'warn');
+    return;
+  }
+  if (ENDPOINT.indexOf('PASTE_') === 0){
+    setStatus('App not connected yet — logs are saved on this phone.', 'warn');
+    return;
+  }
+  if (sending) return;
+  sending = true;
+
+  const entry = q[0];
+  const body = Object.assign({}, entry, { submittedAt: new Date().toISOString() });
+
+  // text/plain avoids a CORS preflight, which Apps Script can't answer
+  fetch(ENDPOINT, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(body),
+    redirect: 'follow'
+  })
+    .then(r => r.json())
+    .then(d => {
+      sending = false;
+      if (d && d.ok){
+        const rest = load(LS.QUEUE, []).filter(x => x.id !== entry.id);
+        save(LS.QUEUE, rest);
+        const sent = load(LS.SENT, []);
+        sent.unshift({ id:entry.id, date:entry.date, job:entry.job,
+                       foreman:entry.foreman, at:new Date().toISOString() });
+        save(LS.SENT, sent.slice(0,60));
+        renderQueue(); renderHistory();
+        if (rest.length) { flushQueue(); }
+        else setStatus('Log filed to Drive. Done.', 'ok');
+      } else {
+        setStatus('Server refused it: ' + ((d && d.error) || 'unknown') +
+                  ' — still saved on your phone.', 'err');
+        renderQueue();
+      }
+    })
+    .catch(() => {
+      sending = false;
+      setStatus('No connection. Saved — will send automatically.', 'warn');
+      renderQueue();
+    });
+}
+
+function renderQueue(){
+  const q = load(LS.QUEUE, []);
+  const bar = document.getElementById('queueBar');
+  const txt = document.getElementById('queueText');
+  const btn = document.getElementById('retryBtn');
+  if (!q.length){ bar.className = 'queue'; renderHistory(); return; }
+  bar.className = 'queue show pending';
+  txt.textContent = q.length + ' log' + (q.length>1?'s':'') + ' waiting to upload';
+  btn.style.display = navigator.onLine ? '' : 'none';
+  renderHistory();
+}
+
+function renderHistory(){
+  const div = document.getElementById('historyList');
+  const cutoff = Date.now() - 7*24*60*60*1000;
+  const sent = load(LS.SENT, []).filter(s => new Date(s.at).getTime() > cutoff);
+  const q = load(LS.QUEUE, []);
+  const rows = []
+    .concat(q.map(e => ({ date:e.date, job:e.job, state:'wait' })))
+    .concat(sent.map(s => ({ date:s.date, job:s.job, state:'sent' })));
+  if (!rows.length){ div.innerHTML = '<div class="empty">Nothing filed yet.</div>'; return; }
+  div.innerHTML = '';
+  rows.forEach(r => {
+    const el = document.createElement('div');
+    el.className = 'hist-item';
+    el.innerHTML = '<span>' + escapeHtml(r.date + ' — ' + r.job) + '</span>' +
+      '<span class="pill ' + r.state + '">' +
+      (r.state === 'sent' ? 'Filed' : 'Waiting') + '</span>';
+    div.appendChild(el);
+  });
+}
+
+function clearForm(keepContext){
+  if (!keepContext){
+    document.getElementById('logDate').value = todayStr();
+    document.getElementById('jobSelect').value = '';
+  }
+  document.getElementById('crewNotes').value = '';
+  tasks = []; problems = [];
+  renderTasks(); renderProblems();
+}
+
+document.getElementById('saveBtn').addEventListener('click', saveLog);
+document.getElementById('retryBtn').addEventListener('click', () => {
+  setStatus('Sending...', 'warn'); flushQueue();
+});
+document.getElementById('newLogBtn').addEventListener('click', () => {
+  clearForm(false); setStatus('Cleared.', '');
+});
+
+window.addEventListener('online', () => { renderQueue(); flushQueue(); refreshJobs(); });
+window.addEventListener('offline', renderQueue);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) flushQueue();
+});
+
+renderTasks(); renderProblems(); renderQueue(); renderHistory();
+flushQueue();
+
+/* ==================================================================
+   Auto-update. When a new version is published, show a bar instead of
+   reloading underneath someone mid-log. They tap when they're ready.
+   ================================================================== */
+let waitingWorker = null;
+
+function showUpdateBar(worker){
+  waitingWorker = worker;
+  document.getElementById('updateBar').className = 'queue show update';
+}
+
+document.getElementById('updateBtn').addEventListener('click', () => {
+  const q = load(LS.QUEUE, []);
+  const dirty = document.getElementById('crewNotes').value.trim() ||
+                tasks.length || problems.length;
+  if (dirty && !confirm('You have a log started that is not saved yet. Update anyway?')) return;
+  if (q.length) { flushQueue(); }
+  if (waitingWorker) waitingWorker.postMessage('SKIP_WAITING');
+  else location.reload();
+});
+
+if ('serviceWorker' in navigator){
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').then(reg => {
+
+      if (reg.waiting && navigator.serviceWorker.controller) showUpdateBar(reg.waiting);
+
+      reg.addEventListener('updatefound', () => {
+        const nw = reg.installing;
+        if (!nw) return;
+        nw.addEventListener('statechange', () => {
+          // controller present => this is an update, not a first install
+          if (nw.state === 'installed' && navigator.serviceWorker.controller){
+            showUpdateBar(nw);
+          }
+        });
+      });
+
+      // Look for a new version on launch, on refocus, and when signal returns.
+      const check = () => { reg.update().catch(() => {}); };
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+      window.addEventListener('online', check);
+      setTimeout(check, 3000);
+
+    }).catch(() => {});
+
+    let reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (reloading) return;
+      reloading = true;
+      location.reload();
+    });
+  });
+}
+</script>
+</body>
+</html>
